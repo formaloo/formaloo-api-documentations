@@ -387,7 +387,7 @@ function branchCanCarryNullable(branch) {
   return Boolean(branch && typeof branch === "object" && !branch.$ref && typeof branch.type === "string");
 }
 
-function normalizeSchemaTree(node) {
+function normalizeSchemaTree(node, isPropertyMap = false) {
   if (!node || typeof node !== "object") {
     return;
   }
@@ -410,7 +410,8 @@ function normalizeSchemaTree(node) {
   }
 
   for (const [key, value] of Object.entries(node)) {
-    if (schemaInstanceKeys.has(key)) {
+    // Under `properties`, keys are property names, so a property named `default` is a schema.
+    if (!isPropertyMap && schemaInstanceKeys.has(key)) {
       continue;
     }
     if (Array.isArray(value)) {
@@ -418,7 +419,7 @@ function normalizeSchemaTree(node) {
         normalizeSchemaTree(item);
       }
     } else if (value && typeof value === "object") {
-      normalizeSchemaTree(value);
+      normalizeSchemaTree(value, !isPropertyMap && key === "properties");
     }
   }
 }

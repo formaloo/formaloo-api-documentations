@@ -164,3 +164,17 @@ test("field subtype discovery preserves source vocabulary, defaults and annotati
   assert.deepEqual(artifact.components.schemas.RatingFieldRequest.properties, source.components.schemas.RatingFieldRequest.properties);
   assert.deepEqual(artifact.components.schemas.SourceRatingSubtype, source.components.schemas.SourceRatingSubtype);
 });
+
+test("nullable normalization reaches a property named like a schema keyword", async (t) => {
+  const source = sourceSpec();
+  source.components.schemas.VariableField = { type: "object", properties: { default: {
+    oneOf: [{ type: "string" }, { type: "number" }], nullable: true, default: { nullable: true },
+  } } };
+  source.paths["/v3.0/forms/{slug}/rows/"].get.responses["200"].content = {
+    "application/json": { schema: { $ref: "#/components/schemas/VariableField" } },
+  };
+  const artifact = await normalize(t, source);
+  assert.deepEqual(artifact.components.schemas.VariableField.properties.default, {
+    oneOf: [{ type: "string", nullable: true }, { type: "number", nullable: true }], default: { nullable: true },
+  });
+});
