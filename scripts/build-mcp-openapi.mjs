@@ -1843,6 +1843,9 @@ const integrationCatalogToolNames = {
   mailchimpIntegrationsListsRetrieve: "list_mailchimp_audiences",
   mailchimpIntegrationsListsMergeFieldsRetrieve: "list_mailchimp_merge_fields",
   netsuiteIntegrationsMetadataRetrieve: "list_netsuite_metadata",
+  salesforceIntegrationsConnectionsList: "list_salesforce_connections",
+  salesforceIntegrationsConnectionsObjectsList: "list_salesforce_objects",
+  salesforceIntegrationsConnectionsObjectsFieldsList: "list_salesforce_fields",
   notionWorkspacesNotionDatabasesRetrieve: "list_notion_databases",
   sendinblueIntegrationsAttributesRetrieve: "list_brevo_attributes",
   sendinblueIntegrationsListsRetrieve: "list_brevo_lists",
@@ -1873,7 +1876,7 @@ function integrationToolName(operationId) {
   }
 
   const formProviderMatch = operationId.match(
-    /^forms(Hubspot|Mailchimp|Netsuite|Notion|Sendinblue)Integrations(List|Create|Retrieve|PartialUpdate|Destroy)$/
+    /^forms(Hubspot|Mailchimp|Netsuite|Notion|Salesforce|Sendinblue)Integrations(List|Create|Retrieve|PartialUpdate|Destroy)$/
   );
   if (formProviderMatch) {
     const [, rawProvider, suffix] = formProviderMatch;
