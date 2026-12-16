@@ -68,6 +68,22 @@ This repository uses both `dev` and `master` in the documentation release flow:
 
 Target `dev` first for new documentation or generated-spec improvements unless the change is explicitly production-only. Check both branches before repeating work, because staging may contain changes that are not yet in production.
 
+### Publishing and failure alerts
+
+`Deploy Public Docs` runs on a push to `dev` or `master`, on a manual dispatch, and on a `repository_dispatch` event `api-spec-updated` with `client_payload.branch` set to `dev` or `master`. `formaloo/formz_core` sends that event after each staging and production deploy, so the docs follow the API without a manual run. GitHub runs a `repository_dispatch` workflow from the default branch (`master`), then checks out the requested branch.
+
+A failed run posts to Slack with the failing redocly rule and schema (`scripts/summarize-build-failure.mjs`). It uses the repository secret `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` (secret or variable), the same names as `formaloo-frontend-monorepo`. Without them the run warns and writes the alert to the run summary.
+
+### Checking a formz spec before it is deployed
+
+`formaloo/formz_core` runs this repository's build on the spec its pull request generates, so a spec this build would reject fails in the formz pull request. To do the same by hand:
+
+```bash
+FORMZ_SPEC_FILE=/path/to/formz-openapi-3.0.yaml STAGING_DOCS=true ./generate.sh
+```
+
+`FORMZ_SPEC_FILE` replaces the fetched formz spec (`FORMZ_MCP_SPEC_FILE` replaces the `mcp-1.0` one and defaults to the same file). The other services are still fetched from staging.
+
 ### MCP-Focused OpenAPI Guidance
 
 The MCP artifact (`openapi-v3.0.mcp.yaml`) is built from the formz service contract fetched with `?version=mcp-1.0`, merged with the other services (which stay on `?version=3.0`). The public artifact (`openapi-v3.0.yaml`) continues to use the formz `?version=3.0` contract.

@@ -12,3 +12,4 @@ artifacts/*
 node_modules/
 .idea
 .vscode
+docs-build.log

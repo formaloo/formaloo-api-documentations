@@ -5,6 +5,15 @@ import { execFileSync } from "node:child_process";
 const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const specDir = path.join(rootDir, "spec");
 const staging = process.env.STAGING_DOCS === "true";
+// Specs generated elsewhere (formz_core's pull-request check) replace the fetched
+// ones, so the docs checks run on a contract that is not deployed yet.
+// FORMZ_MCP_SPEC_FILE defaults to FORMZ_SPEC_FILE: formz serves ?version=mcp-1.0
+// and ?version=3.0 as the same document until it declares a separate mcp-1.0 version.
+const localSpecs = {};
+if (process.env.FORMZ_SPEC_FILE) {
+  localSpecs.formz = path.resolve(process.env.FORMZ_SPEC_FILE);
+  localSpecs["formz-mcp"] = path.resolve(process.env.FORMZ_MCP_SPEC_FILE || process.env.FORMZ_SPEC_FILE);
+}
 
 const sources = staging
   ? {
@@ -69,6 +78,11 @@ function fetchSpec(outputPath, url) {
 
 for (const [name, url] of Object.entries(sources)) {
   const outputPath = path.join(specDir, `${name}.yaml`);
+  if (localSpecs[name]) {
+    await fs.copyFile(localSpecs[name], outputPath);
+    console.log(`Using ${localSpecs[name]} as the ${name} spec -> ${path.relative(rootDir, outputPath)}`);
+    continue;
+  }
   fetchSpec(outputPath, url);
 
   console.log(`Fetched ${name} spec -> ${path.relative(rootDir, outputPath)}`);
