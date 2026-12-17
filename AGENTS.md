@@ -13,18 +13,23 @@ follow [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
 ## Branches
 
-| Branch | Backend | Publishes |
-| --- | --- | --- |
-| `dev` | staging | `docs.staging.formaloo.com` |
-| `master` | production | `docs.formaloo.com` |
+One branch, `main`. Base PRs on `main` and merge into `main`; there is no
+promotion branch. The environment comes from the trigger, not the branch:
 
-Base PRs on `dev` and merge into `dev`. **`dev` → `master` is the production
-release** — a separate deliberate merge, never part of a feature PR. Commit as
+| Trigger | Publishes |
+| --- | --- |
+| push to `main` | staging: `docs.staging.formaloo.com` (built from the staging APIs) |
+| formz staging deploy (`repository_dispatch` `api-spec-updated`, `environment: staging`) | staging |
+| formz prod deploy (`environment: prod`) | prod: `docs.formaloo.com` (built from the prod APIs), from the `main` commit at that time |
+| manual run of `Deploy Public Docs` with an environment | that environment |
+
+Prod publishes in the `production` GitHub environment, where required reviewers
+can gate it. PRs validate against both the staging and the prod specs. Commit as
 `type(scope): message`.
 
-What `master` publishes is a contract other repositories pin. So unmerged work
-on `dev` is invisible to them, and renaming an `operationId` breaks them even
-when the path is unchanged.
+What a prod publish contains is a contract other repositories pin. So unmerged
+work is invisible to them, and renaming an `operationId` breaks them even when
+the path is unchanged.
 
 ## Verifying a publish
 
