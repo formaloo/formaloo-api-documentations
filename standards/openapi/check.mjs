@@ -81,16 +81,17 @@ async function writeBaseline(baseline) {
 const anchor = (rule) => rule.replace(/^(formaloo|rule)\//, "");
 const LIST_LIMIT = 50;
 
-function list(title, items, describe) {
+function list(title, items, describe, limit = LIST_LIMIT) {
   if (!items.length) return [];
+  if (limit === 0) return [`${title}: ${items.length}, listed in artifacts/validation/openapi-standard.md`];
   const lines = [`${title} (${items.length}):`];
-  for (const item of items.slice(0, LIST_LIMIT)) lines.push(`  - ${describe(item)}`);
-  if (items.length > LIST_LIMIT) lines.push(`  - ... and ${items.length - LIST_LIMIT} more`);
+  for (const item of items.slice(0, limit)) lines.push(`  - ${describe(item)}`);
+  if (items.length > limit) lines.push(`  - ... and ${items.length - limit} more`);
   return lines;
 }
 
 /** Plain-text report of one service's result. */
-export function formatResult(service, result, { strict, staleFails }) {
+export function formatResult(service, result, { strict, staleFails, warningLimit = LIST_LIMIT }) {
   const lines = [
     `${service}: ${result.added.length} new, ${result.baselined.length} baselined, ${result.fixed.length} fixed, ${result.warnings.length} warnings`
   ];
@@ -100,7 +101,7 @@ export function formatResult(service, result, { strict, staleFails }) {
     ? "Fixed, still in the baseline (run `npm run openapi-standard:shrink` and commit the baseline)"
     : "Fixed, still in the baseline (good: the baseline in formaloo-api-documentations shrinks on its next refresh)", result.fixed,
   ({ rule, pointer }) => `${rule} at ${pointer}`));
-  lines.push(...list("Warnings (never fail)", result.warnings, ({ rule, pointer, message }) => `${rule} at ${pointer}: ${message}`));
+  lines.push(...list("Warnings (never fail)", result.warnings, ({ rule, pointer, message }) => `${rule} at ${pointer}: ${message}`, warningLimit));
   return lines.join("\n");
 }
 
@@ -167,7 +168,7 @@ async function main() {
     if (!SERVICES.includes(options.service)) console.warn(`${options.service} is not a known service: it has no baseline, so every violation counts as new.`);
     const staleFails = options.stale === "fail";
     const result = compareWithBaseline(await lintSpec(path.resolve(options.spec)), await readBaseline(options.service));
-    console.log(formatResult(options.service, result, { strict: true, staleFails }));
+    console.log(formatResult(options.service, result, { strict: true, staleFails, warningLimit: 10 }));
     await appendStepSummary(`### Formaloo API spec standard: ${options.service}\n\n${formatTable([{ service: options.service, result }], await rulesetRuleIds())}\n\nNew violations: ${result.added.length}. Rules and how to fix: ${README_URL}`);
     if (result.added.length || (staleFails && result.fixed.length)) process.exitCode = 1;
     return;
@@ -176,19 +177,28 @@ async function main() {
   if (command === "docs-build") {
     const staleFails = process.env.OPENAPI_STANDARD_FAIL_ON_STALE === "true";
     const rows = [];
-    let failed = false;
+    const details = [];
+    const failing = [];
     for (const { service, file } of await servicesInDir(specDir)) {
       const strict = Boolean(process.env[specEnvName(service)]);
       const result = compareWithBaseline(await lintSpec(file), await readBaseline(service));
       rows.push({ service, result });
-      console.log(formatResult(service, result, { strict, staleFails }));
-      if ((strict && result.added.length) || (staleFails && result.fixed.length)) failed = true;
+      const report = formatResult(service, result, { strict, staleFails });
+      details.push(report);
+      // The log shows one line per service; the details go to the report file, except
+      // for a failing service, whose details end the log (where a failure summary looks).
+      console.log(report.split("\n")[0]);
+      if ((strict && result.added.length) || (staleFails && result.fixed.length)) failing.push(formatResult(service, result, { strict, staleFails, warningLimit: 0 }));
     }
     const table = formatTable(rows, await rulesetRuleIds());
     const reportDir = path.join(rootDir, "artifacts", "validation");
     await fs.mkdir(reportDir, { recursive: true });
-    await fs.writeFile(path.join(reportDir, "openapi-standard.md"), `# Formaloo API spec standard\n\n${table}\n`);
-    if (failed) process.exitCode = 1;
+    await fs.writeFile(path.join(reportDir, "openapi-standard.md"),
+      `# Formaloo API spec standard\n\n${table}\n\n## Details\n\n\`\`\`\n${details.join("\n\n")}\n\`\`\`\n`);
+    if (failing.length) {
+      console.log(`\nError: the Formaloo API spec standard failed (${README_URL}):\n${failing.join("\n\n")}`);
+      process.exitCode = 1;
+    }
     return;
   }
 

@@ -12,9 +12,9 @@ import { SERVICES } from "../standards/openapi/check.mjs";
 const cli = new URL("../standards/openapi/check.mjs", import.meta.url).pathname;
 const fixture = (name) => new URL(`./fixtures/openapi-standard/${name}`, import.meta.url).pathname;
 
-async function run(args) {
+async function run(args, env = {}) {
   try {
-    const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args], { env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+    const { stdout } = await promisify(execFile)(process.execPath, [cli, ...args], { env: { ...process.env, GITHUB_STEP_SUMMARY: "", FORMZ_SPEC_FILE: "", OPENAPI_STANDARD_FAIL_ON_STALE: "", ...env } });
     return { code: 0, stdout };
   } catch (error) {
     return { code: error.code, stdout: error.stdout };
@@ -72,6 +72,27 @@ test("shrinking the baseline drops fixed entries and keeps the rest", async () =
   assert.deepEqual(JSON.parse(readFileSync(path.join(dir, "formz.json"), "utf8")).rules, {
     "formaloo/property-description": ["#/components/schemas/Thing/properties/slug"]
   });
+});
+
+test("the docs build reports a fetched spec, and fails only for a spec a service passed in", async () => {
+  const dir = tempBaselineDir();
+  const specDir = mkdtempSync(path.join(tmpdir(), "openapi-standard-specs-"));
+  writeFileSync(path.join(specDir, "formz.yaml"), readFileSync(fixture("violating.yaml")));
+  const fetched = await run(["docs-build", "--spec-dir", specDir, "--baseline-dir", dir]);
+  assert.equal(fetched.code, 0);
+  assert.match(fetched.stdout, /^formz: \d+ new/m);
+  const passedIn = await run(["docs-build", "--spec-dir", specDir, "--baseline-dir", dir], { FORMZ_SPEC_FILE: fixture("violating.yaml") });
+  assert.equal(passedIn.code, 1);
+  assert.match(passedIn.stdout, /^Error: the Formaloo API spec standard failed/m);
+});
+
+test("the docs build fails on a fixed entry still in the baseline when asked to", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "openapi-standard-"));
+  writeFileSync(path.join(dir, "formz.json"), JSON.stringify({ service: "formz", rules: { "operation-summary": ["#/paths/~1gone~1/get/summary"] } }));
+  const specDir = mkdtempSync(path.join(tmpdir(), "openapi-standard-specs-"));
+  writeFileSync(path.join(specDir, "formz.yaml"), readFileSync(fixture("conforming.yaml")));
+  assert.equal((await run(["docs-build", "--spec-dir", specDir, "--baseline-dir", dir])).code, 0);
+  assert.equal((await run(["docs-build", "--spec-dir", specDir, "--baseline-dir", dir], { OPENAPI_STANDARD_FAIL_ON_STALE: "true" })).code, 1);
 });
 
 test("every service the docs build fetches has a committed baseline", () => {
