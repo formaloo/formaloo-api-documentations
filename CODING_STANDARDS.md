@@ -14,6 +14,8 @@ Write for all API consumers, including humans, SDKs and MCP agents.
 - Keep each fact in one source. Public and MCP artifacts should reuse API
   explanations. MCP owns tool discovery and workflow composition.
 - Verify safety metadata against behavior. Use the existing extension vocabulary.
+- Meet the [Formaloo API spec standard](standards/openapi/README.md) in the backend
+  spec itself: its check runs in the service's CI and in the documentation build.
 - Run the existing validators and Redocly through the documentation build.
   Resolve documentation warnings for new and updated operations. Record verification gaps
   and any downstream MCP pin update in the PR.

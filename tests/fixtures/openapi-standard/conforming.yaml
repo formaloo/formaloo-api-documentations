@@ -1,0 +1,114 @@
+# Meets every rule of standards/openapi/redocly.yaml, including the shapes closest to a
+# violation: inline nesting at exactly 3 levels, a bare $ref property whose target is
+# described, a recursive schema, and expanded depth at exactly 10.
+openapi: 3.0.3
+info:
+  title: Conforming service
+  version: 3.0.0
+tags:
+  - name: things
+    description: Things a workspace owns.
+paths:
+  /v3.0/things/{slug}/:
+    get:
+      operationId: thingsRetrieve
+      summary: Get a thing
+      description: Returns one thing of the current workspace.
+      tags: [things]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: Slug of the thing.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The thing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        "404":
+          description: No thing with this slug.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v3.0/deep/:
+    post:
+      operationId: deepCreate
+      summary: Create a deep thing
+      description: Accepts a body exactly at the expanded depth limit.
+      tags: [things]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/D1"
+      responses:
+        "201":
+          description: Created.
+        "400":
+          description: Invalid body.
+components:
+  schemas:
+    Thing:
+      type: object
+      description: A thing.
+      properties:
+        slug:
+          type: string
+          description: Slug of the thing.
+        status:
+          $ref: "#/components/schemas/StatusEnum"
+        owner:
+          description: Who owns the thing.
+          allOf:
+            - $ref: "#/components/schemas/Owner"
+        parent:
+          description: The parent thing, if any (recursive).
+          allOf:
+            - $ref: "#/components/schemas/Thing"
+        settings:
+          type: object
+          description: Level 1.
+          properties:
+            layout:
+              type: object
+              description: Level 2.
+              properties:
+                columns:
+                  type: array
+                  description: Level 3.
+                  items:
+                    $ref: "#/components/schemas/Owner"
+    StatusEnum:
+      type: string
+      enum: [draft, active]
+      description: "* `draft` - Draft\n* `active` - Active"
+    Owner:
+      type: object
+      description: The owner of a thing.
+      properties:
+        name:
+          type: string
+          description: Display name.
+    Error:
+      type: object
+      description: An error.
+      properties:
+        detail:
+          type: string
+          description: What went wrong.
+    # Expanded depth 10: D1 -> D10, one `properties` level each.
+    D1: { type: object, description: d1, properties: { n: { $ref: "#/components/schemas/D2" } } }
+    D2: { type: object, description: d2, properties: { n: { $ref: "#/components/schemas/D3" } } }
+    D3: { type: object, description: d3, properties: { n: { $ref: "#/components/schemas/D4" } } }
+    D4: { type: object, description: d4, properties: { n: { $ref: "#/components/schemas/D5" } } }
+    D5: { type: object, description: d5, properties: { n: { $ref: "#/components/schemas/D6" } } }
+    D6: { type: object, description: d6, properties: { n: { $ref: "#/components/schemas/D7" } } }
+    D7: { type: object, description: d7, properties: { n: { $ref: "#/components/schemas/D8" } } }
+    D8: { type: object, description: d8, properties: { n: { $ref: "#/components/schemas/D9" } } }
+    D9: { type: object, description: d9, properties: { n: { $ref: "#/components/schemas/D10" } } }
+    D10: { type: object, description: d10, properties: { n: { type: string, description: leaf } } }

@@ -1,0 +1,53 @@
+{
+  "service": "storage",
+  "rules": {
+    "formaloo/property-description": [
+      "#/components/schemas/FileUpload/properties/uploaded_file",
+      "#/components/schemas/FileUpload/properties/url",
+      "#/components/schemas/FileUploadRequest/properties/file",
+      "#/components/schemas/FileUploadRequest/properties/upload_to",
+      "#/components/schemas/FormalooErrors/properties/form_errors",
+      "#/components/schemas/FormalooErrors/properties/general_errors",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/count",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/current_page",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/next",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/page_count",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/page_size",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/photos",
+      "#/components/schemas/PaginatedUnsplashPhotoList/properties/previous",
+      "#/components/schemas/UnsplashFileCreate/properties/source",
+      "#/components/schemas/UnsplashFileCreate/properties/uploaded_file",
+      "#/components/schemas/UnsplashFileCreate/properties/url",
+      "#/components/schemas/UnsplashFileCreateRequest/properties/unsplash_id",
+      "#/components/schemas/UnsplashFileCreateRequest/properties/upload_to",
+      "#/components/schemas/UnsplashPhoto/properties/alt_description",
+      "#/components/schemas/UnsplashPhoto/properties/attribution",
+      "#/components/schemas/UnsplashPhoto/properties/color",
+      "#/components/schemas/UnsplashPhoto/properties/description",
+      "#/components/schemas/UnsplashPhoto/properties/download_location",
+      "#/components/schemas/UnsplashPhoto/properties/height",
+      "#/components/schemas/UnsplashPhoto/properties/id",
+      "#/components/schemas/UnsplashPhoto/properties/links",
+      "#/components/schemas/UnsplashPhoto/properties/urls",
+      "#/components/schemas/UnsplashPhoto/properties/width",
+      "#/paths/~1v3.0~1files~1/post/responses/201/content/application~1json/schema/properties/data",
+      "#/paths/~1v3.0~1files~1/post/responses/201/content/application~1json/schema/properties/data/properties/file",
+      "#/paths/~1v3.0~1files~1/post/responses/201/content/application~1json/schema/properties/errors",
+      "#/paths/~1v3.0~1files~1/post/responses/201/content/application~1json/schema/properties/status",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/responses/201/content/application~1json/schema/properties/data",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/responses/201/content/application~1json/schema/properties/data/properties/file",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/responses/201/content/application~1json/schema/properties/errors",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/responses/201/content/application~1json/schema/properties/status"
+    ],
+    "operation-4xx-response": [
+      "#/paths/~1v3.0~1files~1/post/responses",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/responses",
+      "#/paths/~1v3.0~1files~1unsplash~1search~1/get/responses"
+    ],
+    "operation-tag-defined": [
+      "#/paths/~1v3.0~1files~1/post/tags/0",
+      "#/paths/~1v3.0~1files~1unsplash~1/post/tags/0",
+      "#/paths/~1v3.0~1files~1unsplash~1search~1/get/tags/0"
+    ]
+  }
+}

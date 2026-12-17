@@ -36,6 +36,11 @@ rm -f "$ROOT_DIR/openapi-v3.0.yaml" "$ROOT_DIR/openapi-v3.0.mcp.yaml"
 
 echo "Fetching upstream specifications..."
 node "$ROOT_DIR/scripts/fetch-specs.mjs"
+# On the specs as the services publish them, before this build changes anything.
+# Reports every service (artifacts/validation/openapi-standard.md); fails only for a spec
+# passed in by a service's pull-request check (standards/openapi/README.md).
+echo "Checking source specifications against the Formaloo API spec standard..."
+node "$ROOT_DIR/standards/openapi/check.mjs" docs-build --spec-dir "$SPEC_DIR"
 echo "Stripping PUT operations from source specifications..."
 node "$ROOT_DIR/scripts/strip-put-operations.mjs"
 

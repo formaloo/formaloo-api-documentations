@@ -10,7 +10,10 @@
     "build:mcp-spec": "node ./scripts/build-mcp-openapi.mjs",
     "validate-spec": "node ./scripts/validate-openapi.mjs",
     "validate:integration-mappings": "node ./scripts/validate-integration-mappings.mjs",
-    "validate:mcp-spec": "node ./scripts/validate-mcp-openapi.mjs"
+    "validate:mcp-spec": "node ./scripts/validate-mcp-openapi.mjs",
+    "openapi-standard": "node ./standards/openapi/check.mjs",
+    "openapi-standard:shrink": "STAGING_DOCS=true node ./scripts/fetch-specs.mjs && node ./standards/openapi/check.mjs baseline",
+    "openapi-standard:table": "STAGING_DOCS=true node ./scripts/fetch-specs.mjs && node ./standards/openapi/check.mjs table"
   },
   "dependencies": {
     "@redocly/cli": "2.75.0",

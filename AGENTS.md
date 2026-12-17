@@ -6,7 +6,9 @@ This repository generates the published API contract; it does not own it.
 Schemas come from each backend service's generated OpenAPI (sources in
 `scripts/fetch-specs.mjs`); the bulk is formz, from `formaloo/formz_core`
 (drf-spectacular). **Fix a wrong schema in the backend.** Enrich here only what
-the backend cannot express.
+the backend cannot express. Every service spec meets the
+[Formaloo API spec standard](standards/openapi/README.md), checked in that service's CI
+with a per-service baseline.
 
 When adding a new API or updating an existing API, including legacy endpoints,
 follow [CODING_STANDARDS.md](CODING_STANDARDS.md).

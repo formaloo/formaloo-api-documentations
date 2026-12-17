@@ -1,0 +1,74 @@
+name: OpenAPI spec standard
+
+# Checks a service's OpenAPI spec against the Formaloo API spec standard
+# (standards/openapi/README.md). A service repository calls it from its pull-request CI
+# with the spec that pull request generates, uploaded as an artifact of the same run:
+#
+#   openapi-standard:
+#     needs: <the job that uploads the spec>
+#     uses: formaloo/formaloo-api-documentations/.github/workflows/openapi-standard.yml@dev
+#     with:
+#       service: icas
+#       spec-artifact: openapi-spec-${{ github.run_id }}
+#       spec-file: openapi.json
+#
+# It fails on a violation that standards/openapi/baseline/<service>.json does not allow.
+# It runs no code of the calling repository and receives no secrets.
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Service name, as in standards/openapi/check.mjs SERVICES (selects the baseline).
+        required: true
+        type: string
+      spec-artifact:
+        description: Name of the artifact, uploaded earlier in the same run, that holds the spec.
+        required: true
+        type: string
+      spec-file:
+        description: Path of the spec (JSON or YAML) inside that artifact.
+        required: true
+        type: string
+      standard-ref:
+        description: Ref of formaloo-api-documentations to take the rules and baseline from. Keep it equal to the ref in `uses:`.
+        required: false
+        type: string
+        default: dev
+
+jobs:
+  check:
+    name: OpenAPI spec standard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the spec
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.spec-artifact }}
+          path: ${{ runner.temp }}/openapi-spec
+
+      - name: Check out the standard
+        uses: actions/checkout@v4
+        with:
+          repository: formaloo/formaloo-api-documentations
+          ref: ${{ inputs.standard-ref }}
+          path: formaloo-api-documentations
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+          cache: npm
+          cache-dependency-path: formaloo-api-documentations/package-lock.json
+
+      - name: Install the standard's tooling
+        working-directory: formaloo-api-documentations
+        run: npm ci
+
+      - name: Check the spec
+        working-directory: formaloo-api-documentations
+        env:
+          SERVICE: ${{ inputs.service }}
+          SPEC_FILE: ${{ runner.temp }}/openapi-spec/${{ inputs.spec-file }}
+        run: node standards/openapi/check.mjs check --service "$SERVICE" --spec "$SPEC_FILE"

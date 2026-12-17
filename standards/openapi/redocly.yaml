@@ -1,0 +1,49 @@
+# The Formaloo API spec standard: the rules every backend service's OpenAPI spec meets.
+# Each rule, with a good and a bad example, is explained in README.md. Severity:
+#   error = ratcheted. A violation not in baseline/<service>.json fails the service's CI.
+#   warn  = reported in the summary and the violation table; never fails a build.
+# No `extends`: this file runs exactly the rules it names.
+plugins:
+  - ./plugin.mjs
+
+rules:
+  # OpenAPI 3.0 validity. `struct` checks the document against the 3.0 schema (it catches a
+  # 3.1 list `type: [string, 'null']`); rule/openapi-3-0 rejects a document that declares 3.1.
+  struct: error
+  rule/openapi-3-0:
+    subject:
+      type: Root
+      property: openapi
+    assertions:
+      defined: true
+      pattern: /^3\.0\.\d+$/
+    message: "The spec must declare OpenAPI 3.0.x, for example `openapi: 3.0.3`."
+    severity: error
+
+  # Operations
+  operation-operationId: error
+  operation-operationId-unique: error
+  rule/operation-id-camel-case:
+    subject:
+      type: Operation
+      property: operationId
+    assertions:
+      casing: camelCase
+    message: operationId must be lowerCamelCase, as drf-spectacular's camelized ids are (`formsList`, `formsRetrieve`).
+    severity: error
+  operation-summary: error
+  operation-description: error
+  operation-4xx-response: error
+
+  # Parameters, schemas and enums
+  parameter-description: error
+  formaloo/property-description: error
+  formaloo/enum-description: error
+
+  # Tags
+  operation-tag-defined: error
+  tag-description: error
+
+  # Schema nesting
+  formaloo/inline-schema-nesting: error
+  formaloo/expanded-schema-depth: warn
