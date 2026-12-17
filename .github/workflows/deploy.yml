@@ -20,15 +20,33 @@ on:
 permissions:
   contents: read
 
+# One publish per branch at a time; a newer request waits behind the running one.
+concurrency:
+  group: docs-deploy-${{ inputs.branch || (github.event_name == 'repository_dispatch' && ((github.event.client_payload.environment == 'staging' && 'dev') || (github.event.client_payload.environment == 'prod' && 'master') || (github.event.client_payload.environment && 'invalid') || github.event.client_payload.branch || 'invalid')) || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     env:
-      DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || (github.event_name == 'repository_dispatch' && github.event.client_payload.branch || github.ref_name) }}
+      DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || (github.event_name == 'repository_dispatch' && ((github.event.client_payload.environment == 'staging' && 'dev') || (github.event.client_payload.environment == 'prod' && 'master') || (github.event.client_payload.environment && 'invalid') || github.event.client_payload.branch || 'invalid') || github.ref_name) }}
       # secrets are not available to step-level `if`, so surface it as env.
       MCP_DISPATCH_APP_ID: ${{ secrets.MCP_DISPATCH_APP_ID }}
       MCP_DISPATCH_REPOSITORY: ${{ vars.MCP_DISPATCH_REPOSITORY || 'formaloo-agent-tools' }}
+      BUILD_LOG: docs-build.log
     steps:
+      # `repository_dispatch` comes from another repository. Its `environment`
+      # (`staging` or `prod`) maps to the branch above; the older `branch` payload
+      # is still accepted. Only the two published branches are valid: anything
+      # else (an unknown environment resolves to `invalid`) would build that ref
+      # and publish it to the staging site.
+      - name: Check the branch to publish
+        run: |
+          case "$DEPLOY_BRANCH" in
+            master|dev) ;;
+            *) echo "::error::Unsupported branch '$DEPLOY_BRANCH'; expected master or dev."; exit 1 ;;
+          esac
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -43,19 +61,26 @@ jobs:
       - name: Install toolchain
         run: npm ci
 
+      # Both build steps keep their output in $BUILD_LOG so a failure can be reported to Slack.
       - name: Build documentation
-        run: ./generate.sh
+        id: build
+        shell: bash
+        run: ./generate.sh 2>&1 | tee -a "$BUILD_LOG"
         env:
           STAGING_DOCS: ${{ env.DEPLOY_BRANCH == 'dev' && 'true' || 'false' }}
 
       - name: Build MCP spec
+        id: mcp
+        shell: bash
         run: |
-          node ./scripts/build-mcp-openapi.mjs
-          node ./scripts/prune-unused-mcp-schemas.mjs artifacts/intermediate/openapi-mcp.filtered.json
-          ./node_modules/.bin/redocly bundle artifacts/intermediate/openapi-mcp.filtered.json --output openapi-v3.0.mcp.yaml
-          cp openapi-v3.0.mcp.yaml html/openapi-v3.0.mcp.yaml
-          cp openapi-v3.0.mcp.yaml artifacts/release/openapi-v3.0.mcp.yaml
-          tar -czf artifacts/release/html-docs.tar.gz html
+          {
+            node ./scripts/build-mcp-openapi.mjs
+            node ./scripts/prune-unused-mcp-schemas.mjs artifacts/intermediate/openapi-mcp.filtered.json
+            ./node_modules/.bin/redocly bundle artifacts/intermediate/openapi-mcp.filtered.json --output openapi-v3.0.mcp.yaml
+            cp openapi-v3.0.mcp.yaml html/openapi-v3.0.mcp.yaml
+            cp openapi-v3.0.mcp.yaml artifacts/release/openapi-v3.0.mcp.yaml
+            tar -czf artifacts/release/html-docs.tar.gz html
+          } 2>&1 | tee -a "$BUILD_LOG"
 
       - name: Upload generated public spec
         uses: actions/upload-artifact@v4
@@ -118,3 +143,46 @@ jobs:
             --field "client_payload[environment]=$TARGET_ENVIRONMENT" \
             --field "client_payload[docs_branch]=$DEPLOY_BRANCH" \
             --field "client_payload[docs_sha]=${{ github.sha }}"
+
+      # A red docs build otherwise goes unseen until someone needs the new spec.
+      # Same Slack credentials as formaloo-frontend-monorepo's release notifications.
+      # A missing credential must not hide the failure: the run is already red,
+      # so this warns and writes a summary instead of failing a second time.
+      - name: Post the failure to Slack
+        if: failure()
+        shell: bash
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID || vars.SLACK_CHANNEL_ID }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          MCP_OUTCOME: ${{ steps.mcp.outcome }}
+          TRIGGER: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if [ "$BUILD_OUTCOME" = failure ] || [ "$MCP_OUTCOME" = failure ]; then
+            if [ -f scripts/summarize-build-failure.mjs ] && [ -s "$BUILD_LOG" ]; then
+              detail=$(node scripts/summarize-build-failure.mjs "$BUILD_LOG")
+            else
+              detail=$(tail -n 15 "$BUILD_LOG" 2>/dev/null || echo "No build log.")
+            fi
+          else
+            detail="The build steps did not report a failure; another step failed. Open the run for the failing step."
+          fi
+          text=$(printf ':red_circle: *Docs build failed* on `%s` (%s, `%s`)\n%s\n<%s|Open the run>' \
+            "$DEPLOY_BRANCH" "$TRIGGER" "${GITHUB_SHA:0:7}" "$detail" "$RUN_URL")
+          # Slack caps a message near 40k characters; keep well below it.
+          text=${text:0:3500}
+          if [ -z "${SLACK_BOT_TOKEN:-}" ] || [ -z "${SLACK_CHANNEL_ID:-}" ]; then
+            echo "::warning::SLACK_BOT_TOKEN or SLACK_CHANNEL_ID is not set; the failure was not posted to Slack."
+            { echo "### Slack alert not sent"; echo; echo "$text"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          response=$(jq -n --arg channel "$SLACK_CHANNEL_ID" --arg text "$text" '{channel: $channel, text: $text}' \
+            | curl --silent --show-error --fail-with-body \
+                -H "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
+                -H "Content-Type: application/json; charset=utf-8" \
+                -X POST https://slack.com/api/chat.postMessage --data @-) || true
+          if [ "$(echo "$response" | jq -r '.ok // false')" != true ]; then
+            echo "::warning::Slack did not accept the alert: $(echo "$response" | jq -r '.error // "no response"')"
+          fi
