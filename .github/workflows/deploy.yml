@@ -22,21 +22,23 @@ permissions:
 
 # One publish per branch at a time; a newer request waits behind the running one.
 concurrency:
-  group: docs-deploy-${{ inputs.branch || github.event.client_payload.branch || github.ref_name }}
+  group: docs-deploy-${{ inputs.branch || (github.event_name == 'repository_dispatch' && ((github.event.client_payload.environment == 'staging' && 'dev') || (github.event.client_payload.environment == 'prod' && 'master') || (github.event.client_payload.environment && 'invalid') || github.event.client_payload.branch || 'invalid')) || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     env:
-      DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || (github.event_name == 'repository_dispatch' && github.event.client_payload.branch || github.ref_name) }}
+      DEPLOY_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || (github.event_name == 'repository_dispatch' && ((github.event.client_payload.environment == 'staging' && 'dev') || (github.event.client_payload.environment == 'prod' && 'master') || (github.event.client_payload.environment && 'invalid') || github.event.client_payload.branch || 'invalid') || github.ref_name) }}
       # secrets are not available to step-level `if`, so surface it as env.
       MCP_DISPATCH_APP_ID: ${{ secrets.MCP_DISPATCH_APP_ID }}
       MCP_DISPATCH_REPOSITORY: ${{ vars.MCP_DISPATCH_REPOSITORY || 'formaloo-agent-tools' }}
       BUILD_LOG: docs-build.log
     steps:
-      # `repository_dispatch` carries a branch name from another repository. Only
-      # the two published branches are valid; anything else would build that ref
+      # `repository_dispatch` comes from another repository. Its `environment`
+      # (`staging` or `prod`) maps to the branch above; the older `branch` payload
+      # is still accepted. Only the two published branches are valid: anything
+      # else (an unknown environment resolves to `invalid`) would build that ref
       # and publish it to the staging site.
       - name: Check the branch to publish
         run: |

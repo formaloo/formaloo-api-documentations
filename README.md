@@ -70,7 +70,7 @@ Target `dev` first for new documentation or generated-spec improvements unless t
 
 ### Publishing and failure alerts
 
-`Deploy Public Docs` runs on a push to `dev` or `master`, on a manual dispatch, and on a `repository_dispatch` event `api-spec-updated` with `client_payload.branch` set to `dev` or `master`. `formaloo/formz_core` sends that event after each staging and production deploy, so the docs follow the API without a manual run. GitHub runs a `repository_dispatch` workflow from the default branch (`master`), then checks out the requested branch.
+`Deploy Public Docs` runs on a push to `dev` or `master`, on a manual dispatch, and on a `repository_dispatch` event `api-spec-updated` with `client_payload.environment` set to `staging` (publishes `dev`) or `prod` (publishes `master`); any other value fails the run. The older `client_payload.branch` (`dev` or `master`) is still accepted, so formz does not need to know this repository's branch names. `formaloo/formz_core` sends that event after each staging and production deploy, so the docs follow the API without a manual run. GitHub runs a `repository_dispatch` workflow from the default branch (`master`), then checks out the requested branch.
 
 A failed run posts to Slack with the failing redocly rule and schema (`scripts/summarize-build-failure.mjs`). It uses the repository secret `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` (secret or variable), the same names as `formaloo-frontend-monorepo`. Without them the run warns and writes the alert to the run summary.
 
