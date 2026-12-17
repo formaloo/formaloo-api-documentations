@@ -1,0 +1,6 @@
+# Declares OpenAPI 3.1: the standard requires 3.0.x.
+openapi: 3.1.0
+info:
+  title: A 3.1 service
+  version: 3.0.0
+paths: {}

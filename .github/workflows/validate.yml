@@ -29,6 +29,9 @@ jobs:
         run: ./generate.sh
         env:
           STAGING_DOCS: ${{ github.base_ref == 'dev' && 'true' || 'false' }}
+          # The baselines are measured on staging: a fixed violation fails here until
+          # `npm run openapi-standard:shrink` removes it (standards/openapi/README.md).
+          OPENAPI_STANDARD_FAIL_ON_STALE: ${{ github.base_ref == 'dev' && 'true' || 'false' }}
 
       - name: Upload generated spec
         uses: actions/upload-artifact@v4

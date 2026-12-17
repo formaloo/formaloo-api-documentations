@@ -1,0 +1,117 @@
+# Breaks each rule of standards/openapi/redocly.yaml once (tests/openapi-standard-rules.test.mjs
+# lists the expected rule and pointer of each finding).
+openapi: 3.0.3
+info:
+  title: Violating service
+  version: 3.0.0
+tags:
+  - name: things
+paths:
+  /v3.0/things/:
+    get:
+      operationId: things_list
+      tags: [things, undeclared]
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: order
+          in: query
+          description: Sort order.
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: Things.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: A page of things.
+                properties:
+                  results:
+                    type: array
+                    description: Level 1.
+                    items:
+                      type: object
+                      description: Level 2.
+                      properties:
+                        meta:
+                          type: object
+                          description: Level 3.
+                          properties:
+                            extra:
+                              type: object
+                              description: Level 4, too deep.
+                              properties:
+                                note:
+                                  type: string
+                                  description: A note.
+    post:
+      operationId: thingsCreate
+      summary: Create a thing
+      description: Creates a thing.
+      tags: [things]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/D0"
+      responses:
+        "201":
+          description: Created.
+        "400":
+          description: Invalid body.
+  /v3.0/other/:
+    delete:
+      summary: No operationId
+      description: Has no operationId.
+      tags: [things]
+      responses:
+        "204":
+          description: Deleted.
+        "404":
+          description: Not found.
+    get:
+      operationId: thingsCreate
+      summary: Duplicate operationId
+      description: Shares an operationId with another operation.
+      tags: [things]
+      responses:
+        "200":
+          description: OK.
+        "404":
+          description: Not found.
+components:
+  schemas:
+    Thing:
+      type: object
+      description: A thing.
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+          description: ""
+        nickname:
+          type: [string, "null"]
+          description: A 3.1 nullable type, invalid in 3.0.
+        kind:
+          $ref: "#/components/schemas/KindEnum"
+    KindEnum:
+      type: string
+      enum: [a, b]
+    # Expanded depth 11: D0 -> D10.
+    D0: { type: object, description: d0, properties: { n: { $ref: "#/components/schemas/D1" } } }
+    D1: { type: object, description: d1, properties: { n: { $ref: "#/components/schemas/D2" } } }
+    D2: { type: object, description: d2, properties: { n: { $ref: "#/components/schemas/D3" } } }
+    D3: { type: object, description: d3, properties: { n: { $ref: "#/components/schemas/D4" } } }
+    D4: { type: object, description: d4, properties: { n: { $ref: "#/components/schemas/D5" } } }
+    D5: { type: object, description: d5, properties: { n: { $ref: "#/components/schemas/D6" } } }
+    D6: { type: object, description: d6, properties: { n: { $ref: "#/components/schemas/D7" } } }
+    D7: { type: object, description: d7, properties: { n: { $ref: "#/components/schemas/D8" } } }
+    D8: { type: object, description: d8, properties: { n: { $ref: "#/components/schemas/D9" } } }
+    D9: { type: object, description: d9, properties: { n: { $ref: "#/components/schemas/D10" } } }
+    D10: { type: object, description: d10, properties: { n: { type: string, description: leaf } } }
