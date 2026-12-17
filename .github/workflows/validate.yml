@@ -7,8 +7,15 @@ permissions:
   contents: read
 
 jobs:
+  # Both environments publish from main, so a change must build against the staging
+  # and the prod specs. Prod can lag staging (a new API field is live on staging
+  # first); a change that only works on staging would fail the prod publish.
   validate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, prod]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,28 +35,28 @@ jobs:
       - name: Generate and validate public docs
         run: ./generate.sh
         env:
-          STAGING_DOCS: ${{ github.base_ref == 'dev' && 'true' || 'false' }}
+          STAGING_DOCS: ${{ matrix.environment == 'staging' && 'true' || 'false' }}
 
       - name: Upload generated spec
         uses: actions/upload-artifact@v4
         with:
-          name: public-openapi-${{ github.sha }}
+          name: public-openapi-${{ matrix.environment }}-${{ github.sha }}
           path: openapi-v3.0.yaml
 
       - name: Upload HTML docs
         uses: actions/upload-artifact@v4
         with:
-          name: html-docs-${{ github.sha }}
+          name: html-docs-${{ matrix.environment }}-${{ github.sha }}
           path: html
 
       - name: Upload validation reports
         uses: actions/upload-artifact@v4
         with:
-          name: validation-reports-${{ github.sha }}
+          name: validation-reports-${{ matrix.environment }}-${{ github.sha }}
           path: artifacts/validation
 
       - name: Upload release bundle
         uses: actions/upload-artifact@v4
         with:
-          name: release-bundle-${{ github.sha }}
+          name: release-bundle-${{ matrix.environment }}-${{ github.sha }}
           path: artifacts/release

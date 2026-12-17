@@ -60,17 +60,11 @@ Documentation consists of automated OpenAPI specs from services, a public normal
 
 ### Branch and Deployment Flow
 
-This repository uses both `dev` and `master` in the documentation release flow:
-
-- `dev` is the staging documentation branch.
-- `master` is the production documentation branch.
-- Changes may be merged between `dev` and `master` as part of promotion or backfill work.
-
-Target `dev` first for new documentation or generated-spec improvements unless the change is explicitly production-only. Check both branches before repeating work, because staging may contain changes that are not yet in production.
+This repository is trunk-based: one branch, `main`. Open PRs against `main`. A merge to `main` publishes the staging documentation; the production documentation is published from the same `main` commit when formz deploys to production (or by a manual run). The environment comes from the trigger, not the branch, so there is no promotion merge. See [AGENTS.md](AGENTS.md#branches) for the trigger table.
 
 ### Publishing and failure alerts
 
-`Deploy Public Docs` runs on a push to `dev` or `master`, on a manual dispatch, and on a `repository_dispatch` event `api-spec-updated` with `client_payload.environment` set to `staging` (publishes `dev`) or `prod` (publishes `master`); any other value fails the run. The older `client_payload.branch` (`dev` or `master`) is still accepted, so formz does not need to know this repository's branch names. `formaloo/formz_core` sends that event after each staging and production deploy, so the docs follow the API without a manual run. GitHub runs a `repository_dispatch` workflow from the default branch (`master`), then checks out the requested branch.
+`Deploy Public Docs` runs on a push to `main` (publishes staging), on a manual dispatch with an `environment` (`staging` or `prod`), and on a `repository_dispatch` event `api-spec-updated` with `client_payload.environment` set to `staging` or `prod`; any other value fails the run. `formaloo/formz_core` sends that event after each staging and production deploy, so the docs follow the API without a manual run. The environment decides the specs fetched (`STAGING_DOCS`), the Cloudflare Pages project and the label sent to agent-tools; the code is always `main`. Prod runs in the `production` GitHub environment, where required reviewers can gate it. Until formz_core stops sending the legacy `client_payload.branch` (`dev` or `master`), it is still accepted and mapped to `staging` or `prod` (marked for removal in `scripts/resolve-deploy-environment.mjs`).
 
 A failed run posts to Slack with the failing redocly rule and schema (`scripts/summarize-build-failure.mjs`). It uses the repository secret `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` (secret or variable), the same names as `formaloo-frontend-monorepo`. Without them the run warns and writes the alert to the run summary.
 
